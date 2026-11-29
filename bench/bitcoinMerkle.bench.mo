@@ -25,7 +25,7 @@ module {
 
     let schema : Bench.Schema = {
       name = "Bitcoin Merkle root by transaction count";
-      description = "bitcoinMerkleRoot over n random 32-byte txids, one call per run. Linear in n: about 24.4k instructions per node.";
+      description = "bitcoinMerkleRoot over n random 32-byte txids, one call per run. Linear in n: about 16.5k instructions per txid.";
       rows = rows;
       cols = ["bitcoinMerkleRoot"];
     };

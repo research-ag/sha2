@@ -403,14 +403,14 @@ For orientation, measured with moc 2.2.6 and wasm-opt on the 0.4.0 code:
 
 | Operation                  |      Sha256 |       Sha512 |
 | -------------------------- | ----------: | -----------: |
-| `fromBlob`, empty message  |       9,700 |       12,600 |
-| `fromBlob`, one block      |      26,000 |       41,300 |
+| `fromBlob`, empty message  |       9,300 |       12,600 |
+| `fromBlob`, one block      |      23,600 |       41,300 |
 | `fromBlob`, 1 MB           | 131,000,000 |   92,500,000 |
 | per byte of a long message |         130 |           90 |
-| `new()`                    |       1,500 |        1,400 |
-| `reset()`                  |         700 |          700 |
-| `close()`                  | 6,100–7,600 | 7,400–12,800 |
-| `readSum()`                |       2,300 |        3,700 |
+| `new()`                    |       1,400 |        1,400 |
+| `reset()`                  |         600 |          700 |
+| `close()`                  | 5,800–6,800 | 7,400–12,800 |
+| `readSum()`                |       2,200 |        3,700 |
 
 The ranges for `close()` span a message ending on a block boundary (cheaper) and one ending mid-block.
 Hashing from an array costs about the same as from a `Blob`.
@@ -420,9 +420,9 @@ The `Hasher` against the same hashes computed through a reused `Digest` (`reset`
 
 | Operation                        | `Hasher` | `Digest` |
 | -------------------------------- | -------: | -------: |
-| hash of one 32-byte value        |    7,000 |   12,700 |
-| combine of two 32-byte values    |   10,700 |   22,000 |
-| double hash of one 32-byte value |   12,800 |   18,600 |
+| hash of one 32-byte value        |    6,800 |   11,500 |
+| combine of two 32-byte values    |    9,900 |   20,600 |
+| double hash of one 32-byte value |   12,300 |   17,000 |
 
 A combine is two compressions (the data block and the constant padding block), a single hash one compression; the `Digest` adds its buffer handling on top.
 
