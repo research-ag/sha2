@@ -70,7 +70,7 @@ Projects on the 32-bit heap (`moc` 1.x with legacy persistence) should stay on v
 mops add sha2@0.3.4
 ```
 
-Versions 0.4.x still work and stay allocation-free on the 32-bit heap, but SHA-256 costs about 11% more instructions there than in 0.3.4 (see [Implementation notes](#implementation-notes)).
+Versions 0.4.x still work on the 32-bit heap, but SHA-256 costs more instructions there than in 0.3.4 and is no longer allocation-free: Motoko boxes large `Nat32` values on that heap, and 0.4.x keeps the SHA-256 state and message buffer in `Nat32` words (see [Implementation notes](#implementation-notes)).
 
 In your Motoko source file import the modules you need:
 
@@ -302,8 +302,8 @@ actor {
 
 With `moc` 1.x declare the actor as `persistent actor` to get the same default; with `moc` 2.0 that keyword is implied.
 
-The stable type of `Sha256.Digest` changed in version 0.3.0 (see the [CHANGELOG](https://github.com/research-ag/sha2/blob/main/CHANGELOG.md)).
-A canister that keeps a digest from an earlier version in a stable variable has to migrate it, or reset and recreate it, when upgrading.
+The stable type of `Sha256.Digest` changed in versions 0.3.0 and 0.4.0, and the type of `Hasher` in version 0.4.0 (see the [CHANGELOG](https://github.com/research-ag/sha2/blob/main/CHANGELOG.md)).
+A canister that keeps a digest or a `Hasher` from an earlier version in a stable variable has to migrate it, or reset and recreate it, when upgrading.
 
 ### 5. Fixed-length hashing with the Hasher engine
 
@@ -363,7 +363,7 @@ Pass `d.state` only as a source, never as the hasher that is written to.
 
 - SHA-256 only, no `#sha224` and no SHA-512 family.
 - Inputs are fixed-length only: 32-byte blobs or 256-bit states. A blob of another length traps with a message such as `Hasher: hashBlob32 expects a 32-byte blob, got 20 bytes`.
-- The `Hasher` type is a raw `[var Nat16]` of length 16; the type system does not enforce the length. Treat it as opaque and only operate on values created by `Hasher.new()`.
+- The `Hasher` type is a raw `[var Nat32]` of length 8; the type system does not enforce the length. Treat it as opaque and only operate on values created by `Hasher.new()`.
 
 The [`examples/` directory](https://github.com/research-ag/sha2/tree/main/examples) shows the intended use: allocation-free Merkle trees in seven variants, including Bitcoin's block Merkle tree and the coinbase inclusion proof, chunked verification of a Bitcoin block against its Merkle root, and iterated hashing.
 See its [README](https://github.com/research-ag/sha2/blob/main/examples/README.md).
@@ -377,7 +377,7 @@ A longer message would give a wrong hash without trapping.
 ## Allocation behavior
 
 The hash engines make no heap allocation while consuming the message: the allocation of a hash computation does not grow with the message length.
-What does allocate, by the test in `test/allocation.test.mo`:
+What does allocate on the 64-bit heap, by the test in `test/allocation.test.mo`:
 
 - `new()` allocates the engine once.
 - `Sha256`: `writeBlob`, `close`, `closeDouble` and `reset` allocate nothing. The other `write…` functions allocate a small constant per call (the closures they pass internally, and `writeIter` the option values of the iterator), independent of the length of the piece. `sum`, `sumDouble` and `readSum` allocate the result `Blob`.
@@ -403,14 +403,14 @@ For orientation, measured with moc 2.2.6 and wasm-opt on the 0.4.0 code:
 
 | Operation                  |      Sha256 |       Sha512 |
 | -------------------------- | ----------: | -----------: |
-| `fromBlob`, empty message  |       9,700 |       12,600 |
-| `fromBlob`, one block      |      26,000 |       41,300 |
+| `fromBlob`, empty message  |       9,300 |       12,600 |
+| `fromBlob`, one block      |      23,600 |       41,300 |
 | `fromBlob`, 1 MB           | 131,000,000 |   92,500,000 |
 | per byte of a long message |         130 |           90 |
-| `new()`                    |       1,500 |        1,400 |
-| `reset()`                  |         700 |          700 |
-| `close()`                  | 6,100–7,600 | 7,400–12,800 |
-| `readSum()`                |       2,300 |        3,700 |
+| `new()`                    |       1,400 |        1,400 |
+| `reset()`                  |         600 |          700 |
+| `close()`                  | 5,800–6,800 | 7,400–12,800 |
+| `readSum()`                |       2,200 |        3,700 |
 
 The ranges for `close()` span a message ending on a block boundary (cheaper) and one ending mid-block.
 Hashing from an array costs about the same as from a `Blob`.
@@ -420,9 +420,9 @@ The `Hasher` against the same hashes computed through a reused `Digest` (`reset`
 
 | Operation                        | `Hasher` | `Digest` |
 | -------------------------------- | -------: | -------: |
-| hash of one 32-byte value        |    7,000 |   12,700 |
-| combine of two 32-byte values    |   10,700 |   22,000 |
-| double hash of one 32-byte value |   12,800 |   18,600 |
+| hash of one 32-byte value        |    6,800 |   11,500 |
+| combine of two 32-byte values    |    9,900 |   20,600 |
+| double hash of one 32-byte value |   12,300 |   17,000 |
 
 A combine is two compressions (the data block and the constant padding block), a single hash one compression; the `Digest` adds its buffer handling on top.
 
@@ -449,9 +449,7 @@ The first two points come from the measurement setup; the third is the one chang
 - The round loops of the compression function are unrolled, for both SHA-256 and SHA-512. This was mainly motivated by reducing the heap allocations but it also reduced the instructions significantly.
 - The round functions Ch and Maj take three bitwise operations each: `Ch(e,f,g) = g ^ (e & (f ^ g))` and `Maj(a,b,c) = b ^ ((a ^ b) & (b ^ c))`. The `a ^ b` of one round is the `b ^ c` of the next, so each round computes one XOR for Maj and keeps it for the following round. One more XOR per block provides the `b ^ c` of the first round.
 - SHA-256 computes on `Nat64` values that hold each 32-bit word twice, in the low and in the high half. On the 64-bit heap the compiler keeps a `Nat32` in the upper half of a 64-bit value and masks after every rotation and right shift, so a `Nat32` rotation costs about five instructions plus a shared setup ([caffeinelabs/motoko#6540](https://github.com/caffeinelabs/motoko/issues/6540)). A rotation of a doubled word is a single instruction and leaves the word doubled; a right shift reads from the upper copy; a sum is doubled again with one AND and one multiplication. Measured per block of a long message, this costs 22% fewer instructions on the 64-bit heap, and 41% fewer in a canister that is not run through wasm-opt. On the 32-bit heap, where a `Nat32` rotation already is a single instruction, it costs 11% more, so projects on the 32-bit heap should stay on version 0.3.4, the last one that computes in `Nat32`. SHA-512 is not affected: it has always worked on native 64-bit words.
-- SHA-256 keeps its state and message buffer in 16-bit half-words (`Nat16`), which Motoko never boxes, so hashing allocates nothing. SHA-512 needs 64-bit words, which are boxed when large; that is the bounded per-call allocation noted above.
-  - On the 64-bit heap `Nat32` is never boxed either, so the state and the message buffer could be kept in `Nat32` words instead of `Nat16` half-words. We measured this. It saves the joining and splitting of half-words only where a call reads and writes back the state and where bytes pass through the buffer, so the improvement is per call, not per byte: long messages are unaffected, and for short messages and Merkle-tree hashing the improvement was not big enough to justify the change.
-  - The change would also have a cost: the package supports the 32-bit heap as well (moc 1.x with legacy persistence), where large `Nat32` values are boxed. There the state and buffer words would allocate, and the package is meant to stay allocation-free on the 32-bit heap too.
+- SHA-256 keeps its state in 8 and its message buffer in 16 `Nat32` words, which Motoko does not box on the 64-bit heap, so hashing allocates nothing there. Up to version 0.3.4 both were kept in 16-bit half-words (`Nat16`), which Motoko never boxes, so that hashing was allocation-free on the 32-bit heap too. `Nat32` words save the joining and splitting of half-words wherever a call reads or writes back the state and wherever bytes pass through the buffer. The gain is per call, not per byte: on the 64-bit heap it is 3% to 8% for the `Hasher` and for Merkle trees, 3% to 10% for short messages hashed with a `Digest`, and nothing measurable for long messages, whose whole blocks bypass the buffer. Each `Digest` also takes 192 bytes less heap. On the 32-bit heap large `Nat32` values are boxed, so there the state and buffer words allocate (64 bytes for `Hasher.hashBlob32`). SHA-512 needs 64-bit words, which are boxed when large; that is the bounded per-call allocation noted above.
 - Whole blocks are compressed directly from the input (`Blob`, arrays, accessor, reader, iterator) without passing through the message buffer. Only the partial block at the start and at the end of a write goes through the buffer. The `Blob`, array and accessor block routines index the input with `Nat32` arithmetic: a `Nat` addition is a runtime call of about 50 instructions, which for the 64 index computations of a block cost a quarter of the hashing. The reader and iterator routines have no index arithmetic and are unchanged.
 - `writeBlob` reads the `Blob` directly rather than through an accessor closure, so it allocates nothing.
 - When a message ends on a block boundary, the padding block is compressed directly from constants instead of being assembled in the buffer.

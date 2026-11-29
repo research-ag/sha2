@@ -2,22 +2,22 @@
 
 module {
   /// Message buffer.
-  /// `msg`: block buffer, one 64-byte block as 32 half-words of 16 bits.
-  /// `i_msg`: number of complete half-words in `msg`.
+  /// `msg`: block buffer, one 64-byte block as 16 words of 32 bits.
+  /// `i_msg`: number of complete words in `msg`.
   /// `i_block`: number of 64-byte blocks processed so far.
-  /// `high`: whether the next byte goes into the high byte of a new half-word
-  /// (true) or completes the half-word started in `word` (false).
-  /// `word`: the half-word being built while `high` is false (its high byte).
+  /// `i_byte`: number of bytes (0 to 3) of the word being built in `word`.
+  /// `word`: the word being built while `i_byte` is not 0; its bytes so far
+  /// are in the low `8 * i_byte` bits, first byte highest.
   public type Buffer = {
-    msg : [var Nat16];
+    msg : [var Nat32];
     var i_msg : Nat8;
     var i_block : Nat64;
-    var high : Bool;
-    var word : Nat16;
+    var i_byte : Nat8;
+    var word : Nat32;
   };
 
-  /// SHA256 state (8 words of 32 bits, represented as 16 words of 16 bits).
-  public type State = [var Nat16];
+  /// SHA256 state (8 words of 32 bits).
+  public type State = [var Nat32];
 
   /// Digest type without the algorithm field.
   /// `buffer`: message buffer.

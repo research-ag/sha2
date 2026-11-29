@@ -329,4 +329,4 @@ mops test verify
 mops test allocation
 ```
 
-CI runs both on every PR, the allocation test also on the 32-bit heap (moc 1.16.2 with `--legacy-persistence`).
+CI runs both on every PR. For package versions below 0.4.0 it also runs the allocation test on the 32-bit heap (moc 1.16.2 with `--legacy-persistence`); versions 0.4.x allocate there.

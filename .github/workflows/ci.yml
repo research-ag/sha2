@@ -66,9 +66,40 @@ jobs:
         working-directory: examples
         run: mops test --locked allocation
 
+  # Versions 0.4.x are optimized for the 64-bit heap and allocate on the
+  # 32-bit heap (large Nat32 values are boxed there). The 32-bit allocation
+  # check runs only for package versions below 0.4.0, such as a 0.3.x branch.
+  version:
+    name: Package version
+    runs-on: ubuntu-22.04
+    outputs:
+      heap32: ${{ steps.check.outputs.heap32 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read the version from mops.toml
+        id: check
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' mops.toml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "No version found in mops.toml"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' "$version" 0.4.0 | sort -V | head -n 1)" != 0.4.0 ]; then
+            heap32=true
+          else
+            heap32=false
+          fi
+          echo "Package version $version, 32-bit heap check: $heap32"
+          echo "heap32=$heap32" >> "$GITHUB_OUTPUT"
+
   allocation-32bit:
     name: Allocation (32-bit heap)
     runs-on: ubuntu-22.04
+    needs: version
+    if: needs.version.outputs.heap32 == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

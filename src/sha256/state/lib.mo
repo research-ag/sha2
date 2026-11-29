@@ -16,14 +16,14 @@ import fromPadding512 "process/padding512";
 import fromFold "process/fold";
 
 module {
-  /// SHA256 internal state — 8 state words split into 16 `Nat16` half-words (even indices hold the high half, odd indices the low half of each 32-bit word).
-  public type State = [var Nat16];
+  /// SHA256 internal state: the 8 state words of 32 bits.
+  public type State = [var Nat32];
 
-  /// Overwrite the 16 half-words of `self` with the first 16 entries of `vals`.
-  public func set(self : State, vals : [Nat16]) {
+  /// Overwrite the 8 words of `self` with the first 8 entries of `vals`.
+  public func set(self : State, vals : [Nat32]) {
     // An index array, not `Nat.range`: the range allocates its iterator and
     // costs more than twice the instructions.
-    for (i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].values()) self[i] := vals[i];
+    for (i in [0, 1, 2, 3, 4, 5, 6, 7].values()) self[i] := vals[i];
   };
   /// Return an independent copy of the state array.
   public let clone = VarArray.clone;
@@ -56,25 +56,17 @@ module {
 
   /// Serialize `self` as a `[Nat8]` of the requested truncation length: `28` for SHA-224 or `32` for SHA-256.
   public func toNat8Array(self : State, len : Nat) : [Nat8] {
-    let (d0, d1) = Prim.explodeNat16(self[0]);
-    let (d2, d3) = Prim.explodeNat16(self[1]);
-    let (d4, d5) = Prim.explodeNat16(self[2]);
-    let (d6, d7) = Prim.explodeNat16(self[3]);
-    let (d8, d9) = Prim.explodeNat16(self[4]);
-    let (d10, d11) = Prim.explodeNat16(self[5]);
-    let (d12, d13) = Prim.explodeNat16(self[6]);
-    let (d14, d15) = Prim.explodeNat16(self[7]);
-    let (d16, d17) = Prim.explodeNat16(self[8]);
-    let (d18, d19) = Prim.explodeNat16(self[9]);
-    let (d20, d21) = Prim.explodeNat16(self[10]);
-    let (d22, d23) = Prim.explodeNat16(self[11]);
-    let (d24, d25) = Prim.explodeNat16(self[12]);
-    let (d26, d27) = Prim.explodeNat16(self[13]);
+    let (d0, d1, d2, d3) = Prim.explodeNat32(self[0]);
+    let (d4, d5, d6, d7) = Prim.explodeNat32(self[1]);
+    let (d8, d9, d10, d11) = Prim.explodeNat32(self[2]);
+    let (d12, d13, d14, d15) = Prim.explodeNat32(self[3]);
+    let (d16, d17, d18, d19) = Prim.explodeNat32(self[4]);
+    let (d20, d21, d22, d23) = Prim.explodeNat32(self[5]);
+    let (d24, d25, d26, d27) = Prim.explodeNat32(self[6]);
 
     if (len == 28) return [d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27];
 
-    let (d28, d29) = Prim.explodeNat16(self[14]);
-    let (d30, d31) = Prim.explodeNat16(self[15]);
+    let (d28, d29, d30, d31) = Prim.explodeNat32(self[7]);
 
     return [d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27, d28, d29, d30, d31];
   };

@@ -13,10 +13,10 @@
 //
 // Sizes are those of the 64-bit heap (moc 2.0.0): an object header is 3 words
 // (tag, forwarding pointer, length), so a 32-byte Blob takes 56 bytes and an
-// array of n elements 24 + 8 * n bytes. The harness checks below pin this. On
-// the 32-bit heap (moc 1.x with `--legacy-persistence`, run in CI) objects are
-// smaller, so there the expected sizes are upper bounds (`<=`); an expected 0
-// stays exact on both heaps.
+// array of n elements 24 + 8 * n bytes. The harness checks below pin this. The
+// expected sizes are upper bounds (`<=`); an expected 0 is exact. The test is
+// for the 64-bit heap: on the 32-bit heap (moc 1.x with `--legacy-persistence`)
+// Motoko boxes large `Nat32` values, so SHA-256 allocates there since 0.4.0.
 
 import MerkleStack "../MerkleStack";
 import MerkleStackState "../MerkleStackState";
