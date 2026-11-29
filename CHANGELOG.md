@@ -1,5 +1,10 @@
 # Sha2 changelog
 
+## Unreleased
+
+- Changed:
+  - SHA-256 computes on doubled 64-bit words: 22% fewer instructions on the 64-bit heap (41% without wasm-opt), 11% more on the 32-bit heap (moc 1.x with legacy persistence).
+
 ## 0.3.4
 
 - Changed:
