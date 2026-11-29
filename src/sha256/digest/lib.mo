@@ -22,7 +22,6 @@ module {
   let natToNat64 = Prim.natToNat64;
   let nat64To32 = Prim.nat64ToNat32;
   let nat8ToNat = Prim.nat8ToNat;
-  let nat8To16 = Prim.nat8ToNat16;
   let intToNat64Wrap = Prim.intToNat64Wrap;
 
   func writeData(x : Digest, data : Nat -> Nat8, sz : Nat, start : Nat, process_blocks : Nat -> Nat) {
@@ -30,9 +29,9 @@ module {
     if (sz == start) return;
     let (buf, state) = (x.buffer, x.state);
     var pos = start;
-    if (buf.i_msg > 0 or not buf.high) {
+    if (buf.i_msg > 0 or buf.i_byte != 0) {
       pos := buf.load_chunk(data, sz, start);
-      if (buf.i_msg == 32) {
+      if (buf.i_msg == 16) {
         state.process_block_from_msg(buf.msg);
         buf.i_msg := 0;
         buf.i_block +%= 1;
@@ -41,7 +40,7 @@ module {
     let end = process_blocks(pos);
     buf.i_block +%= natToNat64(end - pos) / 64;
     ignore buf.load_chunk(data, sz, end);
-    if (buf.i_msg == 32) {
+    if (buf.i_msg == 16) {
       state.process_block_from_msg(buf.msg);
       buf.i_msg := 0;
       buf.i_block +%= 1;
@@ -63,9 +62,9 @@ module {
     if (sz == 0) return;
     let (buf, state) = (self.buffer, self.state);
     var pos = 0;
-    if (buf.i_msg > 0 or not buf.high) {
+    if (buf.i_msg > 0 or buf.i_byte != 0) {
       pos := buf.load_chunk_blob(data, sz, 0);
-      if (buf.i_msg == 32) {
+      if (buf.i_msg == 16) {
         state.process_block_from_msg(buf.msg);
         buf.i_msg := 0;
         buf.i_block +%= 1;
@@ -112,18 +111,18 @@ module {
     if (self.closed) Prim.trap("Sha256: write to closed digest");
     let (buf, state) = (self.buffer, self.state);
 
-    if (buf.i_msg > 0 or not buf.high) {
+    if (buf.i_msg > 0 or buf.i_byte != 0) {
       buf.load_iter(data);
-      if (buf.i_msg == 32) {
+      if (buf.i_msg == 16) {
         state.process_block_from_msg(buf.msg);
         buf.i_msg := 0;
         buf.i_block +%= 1;
       };
     };
 
-    if (buf.i_msg > 0 or not buf.high) return;
+    if (buf.i_msg > 0 or buf.i_byte != 0) return;
 
-    // At a block boundary here (buf.i_msg == 0 and buf.high):
+    // At a block boundary here (buf.i_msg == 0 and buf.i_byte == 0):
     // continue by reading entire blocks at once from the iterator.
 
     state.process(data, buf); // _ProcessMsg.process (state/process/blocks/iter.mo)
@@ -134,10 +133,10 @@ module {
     let (buf, state) = (x.buffer, x.state);
     // Fast path: at a block boundary (empty buffer) the entire padding is a
     // single block whose 16 message words are constant except the length, so
-    // skip the 32-half-word buffer fill and compress the padding block directly.
+    // skip the 16-word buffer fill and compress the padding block directly.
     // Limited to messages whose bit length fits in Nat32 (< 512 MiB, i.e.
     // i_block < 2^23); larger messages fall through to the buffer path.
-    if (buf.i_msg == 0 and buf.high and buf.i_block < 0x80_0000) {
+    if (buf.i_msg == 0 and buf.i_byte == 0 and buf.i_block < 0x80_0000) {
       let n_bits : Nat32 = nat64To32(buf.i_block) << 9; // i_block * 64 bytes * 8
       state.process_padding_block(n_bits);
       return;
@@ -145,18 +144,20 @@ module {
     let msg = buf.msg;
     var i_msg = buf.i_msg;
     // n_bits = length of message in bits
-    let t : Nat8 = if (buf.high) i_msg << 1 else i_msg << 1 +% 1;
+    // t = number of message bytes in the buffer
+    let t : Nat8 = (i_msg << 2) +% buf.i_byte;
     let n_bits : Nat64 = ((buf.i_block << 6) +% intToNat64Wrap(nat8ToNat(t))) << 3;
-    // separator byte
-    if (buf.high) {
-      msg[nat8ToNat(i_msg)] := 0x8000;
-    } else {
-      msg[nat8ToNat(i_msg)] := buf.word | 0x80;
+    // separator byte, after the bytes of a word that was started
+    msg[nat8ToNat(i_msg)] := switch (buf.i_byte) {
+      case 0 0x8000_0000;
+      case 1 (buf.word << 24) | 0x80_0000;
+      case 2 (buf.word << 16) | 0x8000;
+      case _ (buf.word << 8) | 0x80;
     };
     i_msg +%= 1;
     // zero padding with extra block if necessary
-    if (i_msg > 28) {
-      while (i_msg < 32) {
+    if (i_msg > 14) {
+      while (i_msg < 16) {
         msg[nat8ToNat(i_msg)] := 0;
         i_msg +%= 1;
       };
@@ -165,16 +166,13 @@ module {
       // buf.i_block is not incremented: it is not used again after the padding.
     };
     // zero padding in last block
-    while (i_msg < 28) {
+    while (i_msg < 14) {
       msg[nat8ToNat(i_msg)] := 0;
       i_msg +%= 1;
     };
     // 8 length bytes (big-endian) fill the last block exactly.
-    let (l0, l1, l2, l3, l4, l5, l6, l7) = Prim.explodeNat64(n_bits);
-    msg[28] := nat8To16(l0) << 8 | nat8To16(l1);
-    msg[29] := nat8To16(l2) << 8 | nat8To16(l3);
-    msg[30] := nat8To16(l4) << 8 | nat8To16(l5);
-    msg[31] := nat8To16(l6) << 8 | nat8To16(l7);
+    msg[14] := nat64To32(n_bits >> 32);
+    msg[15] := nat64To32(n_bits & 0xffff_ffff);
     state.process_block_from_msg(msg);
     // buf.i_msg is left as is: the buffer is not used again after the padding.
   };
