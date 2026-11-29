@@ -3,7 +3,7 @@
 ## 0.4.0
 
 - Changed:
-  - SHA-256 computes on doubled 64-bit words: 22% fewer instructions on the 64-bit heap (41% without wasm-opt), 11% more on the 32-bit heap (moc 1.x with legacy persistence). Projects on the 32-bit heap can stay on 0.3.4.
+  - SHA-256 computes on doubled 64-bit words: 22% fewer instructions on the 64-bit heap (41% without wasm-opt), 11% more on the 32-bit heap (moc 1.x with legacy persistence). Versions 0.4.x are optimized for the 64-bit heap; projects on the 32-bit heap should stay on 0.3.4.
   - **Breaking:** the round constants `K00` to `K63` of the internal module `sha256/state/process/constants` are `Nat64` instead of `Nat32`.
 
 ## 0.3.4
