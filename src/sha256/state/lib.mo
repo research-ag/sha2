@@ -21,8 +21,11 @@ module {
 
   /// Overwrite the 8 words of `self` with the first 8 entries of `vals`.
   public func set(self : State, vals : [Nat32]) {
+    // An index array, not `Nat.range`: the range allocates its iterator and
+    // costs more than twice the instructions.
     for (i in [0, 1, 2, 3, 4, 5, 6, 7].values()) self[i] := vals[i];
   };
+  /// Return an independent copy of the state array.
   public let clone = VarArray.clone;
   /// Run the SHA256 compression on every full 64-byte block in the input `Blob` (see `process/blocks/blob`).
   public let process_blocks_from_blob = fromBlob.process;
