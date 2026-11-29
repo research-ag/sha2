@@ -52,13 +52,13 @@ import Prim "mo:prim";
 import State "../sha256/state";
 
 module {
-  let nat8ToNat16 = Prim.nat8ToNat16;
+  func w8(b : Nat8) : Nat32 = Prim.nat16ToNat32(Prim.nat8ToNat16(b));
   let arrayToBlob = Prim.arrayToBlob;
 
   /// A `Hasher` IS a SHA-256 state: the 256-bit digest as 16 `Nat16`
   /// half-words. As a flat mutable array it can be reused across hashes with no
   /// allocation; the value it holds is always the most recent digest.
-  public type Hasher = State.State; // = [var Nat16] of length 16
+  public type Hasher = State.State; // = [var Nat32] of length 8
 
   /// Create a new `Hasher`. The 16 words are zero-initialized; the first
   /// `hash…`/`combine…` overwrites them from the IV, so there is no separate
@@ -68,7 +68,7 @@ module {
   /// let hasher = Hasher.new();
   /// ```
   public func new() : Hasher {
-    [var 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    [var 0, 0, 0, 0, 0, 0, 0, 0];
   };
 
   /// Hash a single 32-byte `Blob`: `self := SHA256(data)`. One compression
@@ -88,22 +88,14 @@ module {
     // pairs), then hash the state in place. `process_fold_block` hashes whatever
     // 32 bytes the state holds, so this yields SHA256(data). The 16 steps are
     // written out, here and below: a counted loop costs several times as much.
-    self[0] := nat8ToNat16(data[0]) << 8 | nat8ToNat16(data[1]);
-    self[1] := nat8ToNat16(data[2]) << 8 | nat8ToNat16(data[3]);
-    self[2] := nat8ToNat16(data[4]) << 8 | nat8ToNat16(data[5]);
-    self[3] := nat8ToNat16(data[6]) << 8 | nat8ToNat16(data[7]);
-    self[4] := nat8ToNat16(data[8]) << 8 | nat8ToNat16(data[9]);
-    self[5] := nat8ToNat16(data[10]) << 8 | nat8ToNat16(data[11]);
-    self[6] := nat8ToNat16(data[12]) << 8 | nat8ToNat16(data[13]);
-    self[7] := nat8ToNat16(data[14]) << 8 | nat8ToNat16(data[15]);
-    self[8] := nat8ToNat16(data[16]) << 8 | nat8ToNat16(data[17]);
-    self[9] := nat8ToNat16(data[18]) << 8 | nat8ToNat16(data[19]);
-    self[10] := nat8ToNat16(data[20]) << 8 | nat8ToNat16(data[21]);
-    self[11] := nat8ToNat16(data[22]) << 8 | nat8ToNat16(data[23]);
-    self[12] := nat8ToNat16(data[24]) << 8 | nat8ToNat16(data[25]);
-    self[13] := nat8ToNat16(data[26]) << 8 | nat8ToNat16(data[27]);
-    self[14] := nat8ToNat16(data[28]) << 8 | nat8ToNat16(data[29]);
-    self[15] := nat8ToNat16(data[30]) << 8 | nat8ToNat16(data[31]);
+    self[0] := w8(data[0]) << 24 | w8(data[1]) << 16 | w8(data[2]) << 8 | w8(data[3]);
+    self[1] := w8(data[4]) << 24 | w8(data[5]) << 16 | w8(data[6]) << 8 | w8(data[7]);
+    self[2] := w8(data[8]) << 24 | w8(data[9]) << 16 | w8(data[10]) << 8 | w8(data[11]);
+    self[3] := w8(data[12]) << 24 | w8(data[13]) << 16 | w8(data[14]) << 8 | w8(data[15]);
+    self[4] := w8(data[16]) << 24 | w8(data[17]) << 16 | w8(data[18]) << 8 | w8(data[19]);
+    self[5] := w8(data[20]) << 24 | w8(data[21]) << 16 | w8(data[22]) << 8 | w8(data[23]);
+    self[6] := w8(data[24]) << 24 | w8(data[25]) << 16 | w8(data[26]) << 8 | w8(data[27]);
+    self[7] := w8(data[28]) << 24 | w8(data[29]) << 16 | w8(data[30]) << 8 | w8(data[31]);
     self.process_fold_block(self);
   };
 
@@ -220,22 +212,14 @@ module {
   /// Traps if `data` is not exactly 32 bytes.
   public func loadBlob32(self : Hasher, data : Blob) {
     if (data.size() != 32) Prim.trap("Hasher: loadBlob32 expects a 32-byte blob, got " # debug_show (data.size()) # " bytes");
-    self[0] := nat8ToNat16(data[0]) << 8 | nat8ToNat16(data[1]);
-    self[1] := nat8ToNat16(data[2]) << 8 | nat8ToNat16(data[3]);
-    self[2] := nat8ToNat16(data[4]) << 8 | nat8ToNat16(data[5]);
-    self[3] := nat8ToNat16(data[6]) << 8 | nat8ToNat16(data[7]);
-    self[4] := nat8ToNat16(data[8]) << 8 | nat8ToNat16(data[9]);
-    self[5] := nat8ToNat16(data[10]) << 8 | nat8ToNat16(data[11]);
-    self[6] := nat8ToNat16(data[12]) << 8 | nat8ToNat16(data[13]);
-    self[7] := nat8ToNat16(data[14]) << 8 | nat8ToNat16(data[15]);
-    self[8] := nat8ToNat16(data[16]) << 8 | nat8ToNat16(data[17]);
-    self[9] := nat8ToNat16(data[18]) << 8 | nat8ToNat16(data[19]);
-    self[10] := nat8ToNat16(data[20]) << 8 | nat8ToNat16(data[21]);
-    self[11] := nat8ToNat16(data[22]) << 8 | nat8ToNat16(data[23]);
-    self[12] := nat8ToNat16(data[24]) << 8 | nat8ToNat16(data[25]);
-    self[13] := nat8ToNat16(data[26]) << 8 | nat8ToNat16(data[27]);
-    self[14] := nat8ToNat16(data[28]) << 8 | nat8ToNat16(data[29]);
-    self[15] := nat8ToNat16(data[30]) << 8 | nat8ToNat16(data[31]);
+    self[0] := w8(data[0]) << 24 | w8(data[1]) << 16 | w8(data[2]) << 8 | w8(data[3]);
+    self[1] := w8(data[4]) << 24 | w8(data[5]) << 16 | w8(data[6]) << 8 | w8(data[7]);
+    self[2] := w8(data[8]) << 24 | w8(data[9]) << 16 | w8(data[10]) << 8 | w8(data[11]);
+    self[3] := w8(data[12]) << 24 | w8(data[13]) << 16 | w8(data[14]) << 8 | w8(data[15]);
+    self[4] := w8(data[16]) << 24 | w8(data[17]) << 16 | w8(data[18]) << 8 | w8(data[19]);
+    self[5] := w8(data[20]) << 24 | w8(data[21]) << 16 | w8(data[22]) << 8 | w8(data[23]);
+    self[6] := w8(data[24]) << 24 | w8(data[25]) << 16 | w8(data[26]) << 8 | w8(data[27]);
+    self[7] := w8(data[28]) << 24 | w8(data[29]) << 16 | w8(data[30]) << 8 | w8(data[31]);
   };
 
   /// Copy the 32-byte state of `src` into `self` VERBATIM — no hashing. The
@@ -263,14 +247,6 @@ module {
     self[5] := src[5];
     self[6] := src[6];
     self[7] := src[7];
-    self[8] := src[8];
-    self[9] := src[9];
-    self[10] := src[10];
-    self[11] := src[11];
-    self[12] := src[12];
-    self[13] := src[13];
-    self[14] := src[14];
-    self[15] := src[15];
   };
 
   /// Compare the current 32-byte digest with a `Blob`, without reading it out:
@@ -285,22 +261,14 @@ module {
   /// ```
   public func equalsBlob32(self : Hasher, data : Blob) : Bool {
     if (data.size() != 32) return false;
-    if (self[0] != (nat8ToNat16(data[0]) << 8 | nat8ToNat16(data[1]))) return false;
-    if (self[1] != (nat8ToNat16(data[2]) << 8 | nat8ToNat16(data[3]))) return false;
-    if (self[2] != (nat8ToNat16(data[4]) << 8 | nat8ToNat16(data[5]))) return false;
-    if (self[3] != (nat8ToNat16(data[6]) << 8 | nat8ToNat16(data[7]))) return false;
-    if (self[4] != (nat8ToNat16(data[8]) << 8 | nat8ToNat16(data[9]))) return false;
-    if (self[5] != (nat8ToNat16(data[10]) << 8 | nat8ToNat16(data[11]))) return false;
-    if (self[6] != (nat8ToNat16(data[12]) << 8 | nat8ToNat16(data[13]))) return false;
-    if (self[7] != (nat8ToNat16(data[14]) << 8 | nat8ToNat16(data[15]))) return false;
-    if (self[8] != (nat8ToNat16(data[16]) << 8 | nat8ToNat16(data[17]))) return false;
-    if (self[9] != (nat8ToNat16(data[18]) << 8 | nat8ToNat16(data[19]))) return false;
-    if (self[10] != (nat8ToNat16(data[20]) << 8 | nat8ToNat16(data[21]))) return false;
-    if (self[11] != (nat8ToNat16(data[22]) << 8 | nat8ToNat16(data[23]))) return false;
-    if (self[12] != (nat8ToNat16(data[24]) << 8 | nat8ToNat16(data[25]))) return false;
-    if (self[13] != (nat8ToNat16(data[26]) << 8 | nat8ToNat16(data[27]))) return false;
-    if (self[14] != (nat8ToNat16(data[28]) << 8 | nat8ToNat16(data[29]))) return false;
-    if (self[15] != (nat8ToNat16(data[30]) << 8 | nat8ToNat16(data[31]))) return false;
+    if (self[0] != (w8(data[0]) << 24 | w8(data[1]) << 16 | w8(data[2]) << 8 | w8(data[3]))) return false;
+    if (self[1] != (w8(data[4]) << 24 | w8(data[5]) << 16 | w8(data[6]) << 8 | w8(data[7]))) return false;
+    if (self[2] != (w8(data[8]) << 24 | w8(data[9]) << 16 | w8(data[10]) << 8 | w8(data[11]))) return false;
+    if (self[3] != (w8(data[12]) << 24 | w8(data[13]) << 16 | w8(data[14]) << 8 | w8(data[15]))) return false;
+    if (self[4] != (w8(data[16]) << 24 | w8(data[17]) << 16 | w8(data[18]) << 8 | w8(data[19]))) return false;
+    if (self[5] != (w8(data[20]) << 24 | w8(data[21]) << 16 | w8(data[22]) << 8 | w8(data[23]))) return false;
+    if (self[6] != (w8(data[24]) << 24 | w8(data[25]) << 16 | w8(data[26]) << 8 | w8(data[27]))) return false;
+    if (self[7] != (w8(data[28]) << 24 | w8(data[29]) << 16 | w8(data[30]) << 8 | w8(data[31]))) return false;
     true;
   };
 
@@ -324,14 +292,6 @@ module {
     if (self[5] != other[5]) return false;
     if (self[6] != other[6]) return false;
     if (self[7] != other[7]) return false;
-    if (self[8] != other[8]) return false;
-    if (self[9] != other[9]) return false;
-    if (self[10] != other[10]) return false;
-    if (self[11] != other[11]) return false;
-    if (self[12] != other[12]) return false;
-    if (self[13] != other[13]) return false;
-    if (self[14] != other[14]) return false;
-    if (self[15] != other[15]) return false;
     true;
   };
 

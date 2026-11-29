@@ -17,7 +17,7 @@ module {
   };
 
   /// SHA256 state (8 words of 32 bits, represented as 16 words of 16 bits).
-  public type State = [var Nat16];
+  public type State = [var Nat32];
 
   /// Digest type without the algorithm field.
   /// `buffer`: message buffer.

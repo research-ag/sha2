@@ -2,7 +2,6 @@ import Prim "mo:prim";
 import K "constants";
 
 module {
-  let nat32To16 = Prim.nat32ToNat16;
   let nat16To32 = Prim.nat16ToNat32;
 
   // The compression runs on `Nat64` values that hold a 32-bit word twice, in
@@ -20,7 +19,7 @@ module {
   func rot(x : Nat64, y : Nat64) : Nat64 = x <>> y;
 
   /// Run the SHA256 compression on a single 512-bit message block already loaded as 32 `Nat16` half-words in `msg`, updating the 16 half-word state `self` in place.
-  public func process(self : [var Nat16], msg : [var Nat16]) : () {
+  public func process(self : [var Nat32], msg : [var Nat16]) : () {
     let w00 = to64(nat16To32(msg[0]) << 16 | nat16To32(msg[1])) *% twice;
     let w01 = to64(nat16To32(msg[2]) << 16 | nat16To32(msg[3])) *% twice;
     let w02 = to64(nat16To32(msg[4]) << 16 | nat16To32(msg[5])) *% twice;
@@ -96,14 +95,14 @@ module {
     };
 */
     // compress
-    let a_0 = to64(nat16To32(self[0]) << 16 | nat16To32(self[1])) *% twice;
-    let b_0 = to64(nat16To32(self[2]) << 16 | nat16To32(self[3]));
-    let c_0 = to64(nat16To32(self[4]) << 16 | nat16To32(self[5]));
-    let d_0 = to64(nat16To32(self[6]) << 16 | nat16To32(self[7]));
-    let e_0 = to64(nat16To32(self[8]) << 16 | nat16To32(self[9])) *% twice;
-    let f_0 = to64(nat16To32(self[10]) << 16 | nat16To32(self[11]));
-    let g_0 = to64(nat16To32(self[12]) << 16 | nat16To32(self[13]));
-    let h_0 = to64(nat16To32(self[14]) << 16 | nat16To32(self[15]));
+    let a_0 = to64(self[0]) *% twice;
+    let b_0 = to64(self[1]);
+    let c_0 = to64(self[2]);
+    let d_0 = to64(self[3]);
+    let e_0 = to64(self[4]) *% twice;
+    let f_0 = to64(self[5]);
+    let g_0 = to64(self[6]);
+    let h_0 = to64(self[7]);
     var a = a_0;
     var b = b_0;
     var c = c_0;
@@ -212,29 +211,13 @@ module {
     f +%= f_0;
     g +%= g_0;
     h +%= h_0;
-    let a32 = to32(a & low);
-    self[0] := nat32To16(a32 >> 16);
-    self[1] := nat32To16(a32 & 0xffff);
-    let b32 = to32(b & low);
-    self[2] := nat32To16(b32 >> 16);
-    self[3] := nat32To16(b32 & 0xffff);
-    let c32 = to32(c & low);
-    self[4] := nat32To16(c32 >> 16);
-    self[5] := nat32To16(c32 & 0xffff);
-    let d32 = to32(d & low);
-    self[6] := nat32To16(d32 >> 16);
-    self[7] := nat32To16(d32 & 0xffff);
-    let e32 = to32(e & low);
-    self[8] := nat32To16(e32 >> 16);
-    self[9] := nat32To16(e32 & 0xffff);
-    let f32 = to32(f & low);
-    self[10] := nat32To16(f32 >> 16);
-    self[11] := nat32To16(f32 & 0xffff);
-    let g32 = to32(g & low);
-    self[12] := nat32To16(g32 >> 16);
-    self[13] := nat32To16(g32 & 0xffff);
-    let h32 = to32(h & low);
-    self[14] := nat32To16(h32 >> 16);
-    self[15] := nat32To16(h32 & 0xffff);
+    self[0] := to32(a & low);
+    self[1] := to32(b & low);
+    self[2] := to32(c & low);
+    self[3] := to32(d & low);
+    self[4] := to32(e & low);
+    self[5] := to32(f & low);
+    self[6] := to32(g & low);
+    self[7] := to32(h & low);
   };
 };

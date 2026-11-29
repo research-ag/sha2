@@ -2,8 +2,6 @@ import Prim "mo:prim";
 import K "../constants";
 
 module {
-  let nat32To16 = Prim.nat32ToNat16;
-  let nat16To32 = Prim.nat16ToNat32;
 
   // The compression runs on `Nat64` values that hold a 32-bit word twice, in
   // the low and in the high half. Rotating such a value rotates the word and
@@ -25,24 +23,24 @@ module {
   /// `s1` and `s2` are read into locals first, so either may alias `self`.
   /// Produces the first compression of SHA256(s1 ++ s2); the caller adds the
   /// padding block.
-  public func process(self : [var Nat16], s1 : [var Nat16], s2 : [var Nat16]) : () {
+  public func process(self : [var Nat32], s1 : [var Nat32], s2 : [var Nat32]) : () {
     // message words 0..7 from s1, 8..15 from s2
-    let w00 = to64(nat16To32(s1[0]) << 16 | nat16To32(s1[1])) *% twice;
-    let w01 = to64(nat16To32(s1[2]) << 16 | nat16To32(s1[3])) *% twice;
-    let w02 = to64(nat16To32(s1[4]) << 16 | nat16To32(s1[5])) *% twice;
-    let w03 = to64(nat16To32(s1[6]) << 16 | nat16To32(s1[7])) *% twice;
-    let w04 = to64(nat16To32(s1[8]) << 16 | nat16To32(s1[9])) *% twice;
-    let w05 = to64(nat16To32(s1[10]) << 16 | nat16To32(s1[11])) *% twice;
-    let w06 = to64(nat16To32(s1[12]) << 16 | nat16To32(s1[13])) *% twice;
-    let w07 = to64(nat16To32(s1[14]) << 16 | nat16To32(s1[15])) *% twice;
-    let w08 = to64(nat16To32(s2[0]) << 16 | nat16To32(s2[1])) *% twice;
-    let w09 = to64(nat16To32(s2[2]) << 16 | nat16To32(s2[3])) *% twice;
-    let w10 = to64(nat16To32(s2[4]) << 16 | nat16To32(s2[5])) *% twice;
-    let w11 = to64(nat16To32(s2[6]) << 16 | nat16To32(s2[7])) *% twice;
-    let w12 = to64(nat16To32(s2[8]) << 16 | nat16To32(s2[9])) *% twice;
-    let w13 = to64(nat16To32(s2[10]) << 16 | nat16To32(s2[11])) *% twice;
-    let w14 = to64(nat16To32(s2[12]) << 16 | nat16To32(s2[13])) *% twice;
-    let w15 = to64(nat16To32(s2[14]) << 16 | nat16To32(s2[15])) *% twice;
+    let w00 = to64(s1[0]) *% twice;
+    let w01 = to64(s1[1]) *% twice;
+    let w02 = to64(s1[2]) *% twice;
+    let w03 = to64(s1[3]) *% twice;
+    let w04 = to64(s1[4]) *% twice;
+    let w05 = to64(s1[5]) *% twice;
+    let w06 = to64(s1[6]) *% twice;
+    let w07 = to64(s1[7]) *% twice;
+    let w08 = to64(s2[0]) *% twice;
+    let w09 = to64(s2[1]) *% twice;
+    let w10 = to64(s2[2]) *% twice;
+    let w11 = to64(s2[3]) *% twice;
+    let w12 = to64(s2[4]) *% twice;
+    let w13 = to64(s2[5]) *% twice;
+    let w14 = to64(s2[6]) *% twice;
+    let w15 = to64(s2[7]) *% twice;
 
     // compression registers start at the SHA256 IV
     var a = 0x6a09e667_6a09e667 : Nat64;
@@ -194,30 +192,14 @@ module {
     g +%= g_0;
     h +%= h_0;
 
-    let a32 = to32(a & low);
-    self[0] := nat32To16(a32 >> 16);
-    self[1] := nat32To16(a32 & 0xffff);
-    let b32 = to32(b & low);
-    self[2] := nat32To16(b32 >> 16);
-    self[3] := nat32To16(b32 & 0xffff);
-    let c32 = to32(c & low);
-    self[4] := nat32To16(c32 >> 16);
-    self[5] := nat32To16(c32 & 0xffff);
-    let d32 = to32(d & low);
-    self[6] := nat32To16(d32 >> 16);
-    self[7] := nat32To16(d32 & 0xffff);
-    let e32 = to32(e & low);
-    self[8] := nat32To16(e32 >> 16);
-    self[9] := nat32To16(e32 & 0xffff);
-    let f32 = to32(f & low);
-    self[10] := nat32To16(f32 >> 16);
-    self[11] := nat32To16(f32 & 0xffff);
-    let g32 = to32(g & low);
-    self[12] := nat32To16(g32 >> 16);
-    self[13] := nat32To16(g32 & 0xffff);
-    let h32 = to32(h & low);
-    self[14] := nat32To16(h32 >> 16);
-    self[15] := nat32To16(h32 & 0xffff);
+    self[0] := to32(a & low);
+    self[1] := to32(b & low);
+    self[2] := to32(c & low);
+    self[3] := to32(d & low);
+    self[4] := to32(e & low);
+    self[5] := to32(f & low);
+    self[6] := to32(g & low);
+    self[7] := to32(h & low);
   };
 
 };
