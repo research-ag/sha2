@@ -24,7 +24,7 @@ module {
   /// precomputed and inlined below, so only the 64 rounds remain, with no
   /// schedule computation and no dependence on compiler constant folding.
   /// `test/hasher.test.mo` checks every combine against the `Digest` path,
-  /// which validates the constants. Updates the 16 half-word state `self` in
+  /// which validates the constants. Updates the 8-word state `self` in
   /// place.
   public func process(self : [var Nat32]) : () {
     // load state registers

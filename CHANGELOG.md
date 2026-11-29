@@ -4,7 +4,9 @@
 
 - Changed:
   - SHA-256 computes on doubled 64-bit words: 22% fewer instructions on the 64-bit heap (41% without wasm-opt), 11% more on the 32-bit heap (moc 1.x with legacy persistence). Versions 0.4.x are optimized for the 64-bit heap; projects on the 32-bit heap should stay on 0.3.4.
+  - SHA-256 keeps its state and its message buffer in `Nat32` words instead of `Nat16` half-words: 3-8% fewer instructions for the `Hasher` and Merkle trees, 3-10% for short messages hashed with a `Digest`, and 192 bytes less heap per `Digest`. On the 32-bit heap the state and buffer words are boxed, so hashing allocates there.
   - **Breaking:** the round constants `K00` to `K63` of the internal module `sha256/state/process/constants` are `Nat64` instead of `Nat32`.
+  - **Breaking:** the stable types of `Sha256.Digest` and `Hasher` change: the state is `[var Nat32]` of length 8 instead of `[var Nat16]` of length 16, and the message buffer of a `Digest` holds 16 `Nat32` words. A `Digest` or `Hasher` kept in a stable variable has to be migrated, or reset and recreated, on upgrade. `Sha512.Digest` is unchanged.
 
 ## 0.3.4
 

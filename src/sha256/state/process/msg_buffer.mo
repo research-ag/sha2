@@ -17,7 +17,7 @@ module {
 
   func rot(x : Nat64, y : Nat64) : Nat64 = x <>> y;
 
-  /// Run the SHA256 compression on a single 512-bit message block already loaded as 16 `Nat32` words in `msg`, updating the 16 half-word state `self` in place.
+  /// Run the SHA256 compression on a single 512-bit message block already loaded as 16 `Nat32` words in `msg`, updating the 8-word state `self` in place.
   public func process(self : [var Nat32], msg : [var Nat32]) : () {
     let w00 = to64(msg[0]) *% twice;
     let w01 = to64(msg[1]) *% twice;

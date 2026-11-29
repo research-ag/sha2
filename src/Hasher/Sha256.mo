@@ -1,6 +1,11 @@
 /// Allocation-free, single-shot SHA-256 hash engine for short, fixed-length
 /// messages.
 ///
+/// "Allocation-free" holds on the 64-bit heap (moc 2.x). On the 32-bit heap
+/// (moc 1.x with legacy persistence) Motoko boxes large `Nat32` values, so
+/// the state words allocate there; projects on the 32-bit heap should use
+/// version 0.3.4.
+///
 /// A `Hasher` is the lean counterpart of `Sha256.Digest`. A `Digest` carries a
 /// message buffer so it can absorb a stream of writes of any length; a `Hasher`
 /// has NO buffer — it IS just the 256-bit state — so it can only hash messages
@@ -55,12 +60,12 @@ module {
   func w8(b : Nat8) : Nat32 = Prim.nat16ToNat32(Prim.nat8ToNat16(b));
   let arrayToBlob = Prim.arrayToBlob;
 
-  /// A `Hasher` IS a SHA-256 state: the 256-bit digest as 16 `Nat16`
-  /// half-words. As a flat mutable array it can be reused across hashes with no
+  /// A `Hasher` IS a SHA-256 state: the 256-bit digest as 8 `Nat32`
+  /// words. As a flat mutable array it can be reused across hashes with no
   /// allocation; the value it holds is always the most recent digest.
   public type Hasher = State.State; // = [var Nat32] of length 8
 
-  /// Create a new `Hasher`. The 16 words are zero-initialized; the first
+  /// Create a new `Hasher`. The 8 words are zero-initialized; the first
   /// `hash…`/`combine…` overwrites them from the IV, so there is no separate
   /// `reset`. Reading a never-hashed `Hasher` returns zeros.
   ///
@@ -84,10 +89,10 @@ module {
   /// Traps if `data` is not exactly 32 bytes.
   public func hashBlob32(self : Hasher, data : Blob) {
     if (data.size() != 32) Prim.trap("Hasher: hashBlob32 expects a 32-byte blob, got " # debug_show (data.size()) # " bytes");
-    // Load the 32 message bytes into the state words (big-endian half-word
-    // pairs), then hash the state in place. `process_fold_block` hashes whatever
-    // 32 bytes the state holds, so this yields SHA256(data). The 16 steps are
-    // written out, here and below: a counted loop costs several times as much.
+    // Load the 32 message bytes into the state words (big-endian), then hash
+    // the state in place. `process_fold_block` hashes whatever 32 bytes the
+    // state holds, so this yields SHA256(data). The 8 steps are written out,
+    // here and below: a counted loop costs several times as much.
     self[0] := w8(data[0]) << 24 | w8(data[1]) << 16 | w8(data[2]) << 8 | w8(data[3]);
     self[1] := w8(data[4]) << 24 | w8(data[5]) << 16 | w8(data[6]) << 8 | w8(data[7]);
     self[2] := w8(data[8]) << 24 | w8(data[9]) << 16 | w8(data[10]) << 8 | w8(data[11]);
@@ -100,7 +105,7 @@ module {
   };
 
   /// Hash the 32-byte state of `src`: `self := SHA256(src)`. One compression
-  /// block. Allocation-free, with no serialization round-trip — the 16 state
+  /// block. Allocation-free, with no serialization round-trip — the 8 state
   /// words are read directly. `src` may be the same `Hasher` as `self`, which is
   /// the in-place re-hash (the "fold" used for iterated and double-SHA hashing).
   ///

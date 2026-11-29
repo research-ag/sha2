@@ -16,10 +16,10 @@ import fromPadding512 "process/padding512";
 import fromFold "process/fold";
 
 module {
-  /// SHA256 internal state — 8 state words split into 16 `Nat16` half-words (even indices hold the high half, odd indices the low half of each 32-bit word).
+  /// SHA256 internal state: the 8 state words of 32 bits.
   public type State = [var Nat32];
 
-  /// Overwrite the 16 half-words of `self` with the first 16 entries of `vals`.
+  /// Overwrite the 8 words of `self` with the first 8 entries of `vals`.
   public func set(self : State, vals : [Nat32]) {
     for (i in [0, 1, 2, 3, 4, 5, 6, 7].values()) self[i] := vals[i];
   };

@@ -21,7 +21,7 @@ module {
 
   func rot(x : Nat64, y : Nat64) : Nat64 = x <>> y;
 
-  /// Run the SHA256 compression on every full 64-byte block in `data` from index `start` to the end, updating the 16 half-word state `self` in place. Returns the index just past the last block consumed (i.e. `start + 64 * blocks`).
+  /// Run the SHA256 compression on every full 64-byte block in `data` from index `start` to the end, updating the 8-word state `self` in place. Returns the index just past the last block consumed (i.e. `start + 64 * blocks`).
   public func process(self : [var Nat32], data : [var Nat8], start : Nat) : Nat {
     let sz = data.size();
     // Early out if no full block remains — skips the load/store of all 8 state registers.

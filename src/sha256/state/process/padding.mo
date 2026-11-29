@@ -24,7 +24,7 @@ module {
   /// 32 bits of the length), and w15 is the low 32 bits of the bit length,
   /// passed in as `n_bits`. The zero words are not materialized and their
   /// contributions are dropped from the schedule and the round additions.
-  /// Updates the 16 half-word state `self` in place. The caller must fall back
+  /// Updates the 8-word state `self` in place. The caller must fall back
   /// to the buffer path when the bit length does not fit in `Nat32`.
   public func process(self : [var Nat32], n_bits : Nat32) : () {
     // load state registers
