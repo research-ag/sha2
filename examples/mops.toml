@@ -1,10 +1,10 @@
 [dependencies]
 sha2 = "../src/"
 # Replace with:
-# sha2 = "0.3.4"
+# sha2 = "0.4.0"
 core = "2.7.1"
 prng = "0.3.1"
 
 [toolchain]
-moc = "2.2.5"
+moc = "2.2.6"
 wasmtime = "50.0.2"

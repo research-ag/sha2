@@ -390,30 +390,30 @@ mops bench
 or look at the [benchmarks on mops](https://mops.one/sha2/benchmarks).
 The benchmarks cover every convenience function over message lengths from 0 bytes to 1 MB, the cost of each step of the `Digest` lifecycle, the `Hasher` operations against the equivalent `Digest` calls, and a Merkle build.
 
-For orientation, measured with moc 2.2.5 and wasm-opt on the 0.3.4 code:
+For orientation, measured with moc 2.2.6 and wasm-opt on the 0.4.0 code:
 
 | Operation                  |      Sha256 |       Sha512 |
 | -------------------------- | ----------: | -----------: |
-| `fromBlob`, empty message  |      11,800 |       12,600 |
-| `fromBlob`, one block      |      30,400 |       41,300 |
-| `fromBlob`, 1 MB           | 167,000,000 |   92,500,000 |
-| per byte of a long message |         170 |           90 |
+| `fromBlob`, empty message  |       9,700 |       12,600 |
+| `fromBlob`, one block      |      26,000 |       41,300 |
+| `fromBlob`, 1 MB           | 131,000,000 |   92,500,000 |
+| per byte of a long message |         130 |           90 |
 | `new()`                    |       1,500 |        1,400 |
 | `reset()`                  |         700 |          700 |
-| `close()`                  | 8,200–9,800 | 7,400–12,800 |
+| `close()`                  | 6,100–7,600 | 7,400–12,800 |
 | `readSum()`                |       2,300 |        3,700 |
 
 The ranges for `close()` span a message ending on a block boundary (cheaper) and one ending mid-block.
 Hashing from an array costs about the same as from a `Blob`.
-The accessor, reader and iterator inputs cost 16%, 53% and 94% more per byte for Sha256, because every byte goes through a function call. For Sha512, whose own cost per byte is about half, they cost 28%, 94% and 171% more.
+The accessor, reader and iterator inputs cost 20%, 67% and 120% more per byte for Sha256, because every byte goes through a function call. For Sha512 they cost 28%, 94% and 171% more.
 
 The `Hasher` against the same hashes computed through a reused `Digest` (`reset`, `writeBlob`, `close`):
 
 | Operation                        | `Hasher` | `Digest` |
 | -------------------------------- | -------: | -------: |
-| hash of one 32-byte value        |    9,200 |   14,800 |
-| combine of two 32-byte values    |   14,600 |   26,200 |
-| double hash of one 32-byte value |   17,300 |   23,000 |
+| hash of one 32-byte value        |    7,000 |   12,700 |
+| combine of two 32-byte values    |   10,700 |   22,000 |
+| double hash of one 32-byte value |   12,800 |   18,600 |
 
 A combine is two compressions (the data block and the constant padding block), a single hash one compression; the `Digest` adds its buffer handling on top.
 
@@ -439,7 +439,7 @@ The first two points come from the measurement setup; the third is the one chang
 
 - The round loops of the compression function are unrolled, for both SHA-256 and SHA-512. This was mainly motivated by reducing the heap allocations but it also reduced the instructions significantly.
 - The round functions Ch and Maj take three bitwise operations each: `Ch(e,f,g) = g ^ (e & (f ^ g))` and `Maj(a,b,c) = b ^ ((a ^ b) & (b ^ c))`. The `a ^ b` of one round is the `b ^ c` of the next, so each round computes one XOR for Maj and keeps it for the following round. One more XOR per block provides the `b ^ c` of the first round.
-- SHA-256 computes on `Nat64` values that hold each 32-bit word twice, in the low and in the high half. On the 64-bit heap the compiler keeps a `Nat32` in the upper half of a 64-bit value and masks after every rotation and right shift, so a `Nat32` rotation costs about five instructions plus a shared setup ([caffeinelabs/motoko#6540](https://github.com/caffeinelabs/motoko/issues/6540)). A rotation of a doubled word is a single instruction and leaves the word doubled; a right shift reads from the upper copy; a sum is doubled again with one AND and one multiplication. Measured per block of a long message, this costs 22% fewer instructions on the 64-bit heap, and 41% fewer in a canister that is not run through wasm-opt. On the 32-bit heap, where a `Nat32` rotation already is a single instruction, it costs 11% more. SHA-512 is not affected: it has always worked on native 64-bit words.
+- SHA-256 computes on `Nat64` values that hold each 32-bit word twice, in the low and in the high half. On the 64-bit heap the compiler keeps a `Nat32` in the upper half of a 64-bit value and masks after every rotation and right shift, so a `Nat32` rotation costs about five instructions plus a shared setup ([caffeinelabs/motoko#6540](https://github.com/caffeinelabs/motoko/issues/6540)). A rotation of a doubled word is a single instruction and leaves the word doubled; a right shift reads from the upper copy; a sum is doubled again with one AND and one multiplication. Measured per block of a long message, this costs 22% fewer instructions on the 64-bit heap, and 41% fewer in a canister that is not run through wasm-opt. On the 32-bit heap, where a `Nat32` rotation already is a single instruction, it costs 11% more; a project on the 32-bit heap for which that matters can stay on version 0.3.4, the last one that computes in `Nat32`. SHA-512 is not affected: it has always worked on native 64-bit words.
 - SHA-256 keeps its state and message buffer in 16-bit half-words (`Nat16`), which Motoko never boxes, so hashing allocates nothing. SHA-512 needs 64-bit words, which are boxed when large; that is the bounded per-call allocation noted above.
   - On the 64-bit heap `Nat32` is never boxed either, so the state and the message buffer could be kept in `Nat32` words instead of `Nat16` half-words. We measured this. It saves the joining and splitting of half-words only where a call reads and writes back the state and where bytes pass through the buffer, so the improvement is per call, not per byte: long messages are unaffected, and for short messages and Merkle-tree hashing the improvement was not big enough to justify the change.
   - The change would also have a cost: the package supports the 32-bit heap as well (moc 1.x with legacy persistence), where large `Nat32` values are boxed. There the state and buffer words would allocate, and the package is meant to stay allocation-free on the 32-bit heap too.
