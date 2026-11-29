@@ -66,6 +66,77 @@ jobs:
         working-directory: examples
         run: mops test --locked allocation
 
+  # Versions 0.4.x are optimized for the 64-bit heap and allocate on the
+  # 32-bit heap (large Nat32 values are boxed there). The 32-bit allocation
+  # check runs only for package versions below 0.4.0, such as a 0.3.x branch.
+  version:
+    name: Package version
+    runs-on: ubuntu-22.04
+    outputs:
+      heap32: ${{ steps.check.outputs.heap32 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read the version from mops.toml
+        id: check
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' mops.toml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "No version found in mops.toml"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' "$version" 0.4.0 | sort -V | head -n 1)" != 0.4.0 ]; then
+            heap32=true
+          else
+            heap32=false
+          fi
+          echo "Package version $version, 32-bit heap check: $heap32"
+          echo "heap32=$heap32" >> "$GITHUB_OUTPUT"
+
+  allocation-32bit:
+    name: Allocation (32-bit heap)
+    runs-on: ubuntu-22.04
+    needs: version
+    if: needs.version.outputs.heap32 == 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install mops
+        uses: caffeinelabs/setup-mops@v1
+
+      - name: Install dependencies
+        run: |
+          mops install --locked
+          cd examples && mops install --locked
+
+      # moc 2.x has only the 64-bit heap. The 32-bit heap needs moc 1.x with
+      # legacy persistence, which the library still supports.
+      - name: Install moc 1.16.2
+        run: |
+          mops toolchain use moc 1.16.2
+          $(mops toolchain bin moc) --version
+
+      - name: Check the library allocations
+        run: |
+          $(mops toolchain bin moc) $(mops sources) -wasi-system-api --legacy-persistence test/allocation.test.mo -o lib.wasm
+          $(mops toolchain bin wasmtime) lib.wasm
+
+      - name: Check examples are allocation-free
+        run: |
+          MOC=$(mops toolchain bin moc)
+          WASMTIME=$(mops toolchain bin wasmtime)
+          cd examples
+          $MOC $(mops sources) -wasi-system-api --legacy-persistence test/allocation.mo -o ex.wasm
+          $WASMTIME ex.wasm
+
   bench:
     name: Benchmarks
     runs-on: ubuntu-22.04
