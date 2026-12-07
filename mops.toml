@@ -17,7 +17,7 @@ bench-helper = "0.0.4"
 moc = "1.0.0"
 
 [toolchain]
-moc = "2.2.7"
+moc = "2.2.5"
 wasmtime = "50.0.2"
 pocket-ic = "15.0.0"
 wasm-opt = "133"
